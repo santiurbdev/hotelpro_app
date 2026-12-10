@@ -1,7 +1,7 @@
 from config import DB_CONFIG
-from controllers.main_controller import MainController
+from views.gui.main_window import HotelProApp
 
 
 if __name__ == "__main__":
-    app = MainController(DB_CONFIG)
-    app.run()
+    app = HotelProApp(DB_CONFIG)
+    app.mainloop()

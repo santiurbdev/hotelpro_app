@@ -1,0 +1,15 @@
+{
+  "hotel:1": "assets/images/hotel_bogota.jpg",
+  "hotel:2": "assets/images/hotel_cartagena.jpg",
+  "hotel:3": "assets/images/hotel_medellin.jpg",
+  "hotel:4": "assets/images/hotel_cali.jpg",
+  "hotel:5": "assets/images/hotel_san_andres.jpg",
+  "empleado:1": "assets/images/photo_employee/fotoempleado.jpg",
+  "empleado:2": "assets/images/photo_employee/fotoempleado5.jpg",
+  "empleado:3": "assets/images/photo_employee/fotoempleado2.jpg",
+  "empleado:4": "assets/images/photo_employee/fotoempleado6.jpg",
+  "empleado:5": "assets/images/photo_employee/fotoempleado3.png",
+  "empleado:6": "assets/images/photo_employee/fotoempleado7.jpg",
+  "empleado:7": "assets/images/photo_employee/fotoempleado4.png",
+  "empleado:8": "assets/images/photo_employee/fotoempleado8.jpg"
+}
