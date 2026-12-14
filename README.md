@@ -55,6 +55,10 @@
 6. **Seed Users (optional):** `python seed_users.py` (or run the INSERT statements included in the SQL scripts)
 7. **Run App:** `python main.py`
 
+### 🔑 Test Users
+- **admin** / `Admin1234` → role `admin` (full access)
+- **operador** / `Operador123*` → role `operador` (operational tabs only)
+
 ### 🔒 Security & Version Control
 - Passwords are never stored in plain text; they use **PBKDF2-HMAC-SHA256** with a random 16-byte salt and a high iteration count.
 - Real credentials live in `.env`, excluded via `.gitignore`.
@@ -131,6 +135,10 @@
 5. **Crear Base de Datos:** Ejecuta primero `sql/01_schema.sql`, luego `sql/02_seed_data.sql`, y finalmente `sql/03_routines_views.sql`
 6. **Crear Usuarios de Prueba (opcional):** `python seed_users.py` (o ejecuta los INSERT incluidos en los scripts SQL)
 7. **Ejecutar App:** `python main.py`
+
+### 🔑 Usuarios de Prueba
+- **admin** / `Admin1234` → rol `admin` (acceso total)
+- **operador** / `Operador123*` → rol `operador` (solo pestañas operativas)
 
 ### 🔒 Seguridad y Control de Versiones
 - Las contraseñas nunca se guardan en texto plano; usan **PBKDF2-HMAC-SHA256** con sal aleatoria de 16 bytes y un alto número de iteraciones.
