@@ -1,5 +1,5 @@
 from models.cliente_model import ClienteModel
-from views.cliente_view import ClienteView
+from views.gui.cliente_view import ClienteView
 from utils.validators import validate_required, validate_numeric
 
 TREE_KEYS = [

@@ -1,5 +1,5 @@
 from models.hotel_model import HotelModel
-from views.hotel_view import HotelView
+from views.gui.hotel_view import HotelView
 from utils.validators import validate_required, validate_numeric
 
 TREE_KEYS = [

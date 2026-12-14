@@ -1,5 +1,5 @@
 from models.habitacion_model import HabitacionModel
-from views.habitacion_view import HabitacionView
+from views.gui.habitacion_view import HabitacionView
 from utils.validators import validate_required, validate_numeric
 
 TREE_KEYS = [

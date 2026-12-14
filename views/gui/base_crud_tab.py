@@ -40,15 +40,17 @@ class BaseCrudTab(ttk.Frame):
         columns: list[tuple[str, str, int]],
         db,
         has_image: bool = False,
+        user_role: str = "admin",
     ):
         """
         fields: lista de dicts con:
-          - name: str (clave)
-          - label: str (etiqueta)
-          - type: 'entry' | 'combobox'
-          - fk_query: str (SQL SELECT id, nombre FROM ... para combobox)
-          - default: str (opcional)
+- name: str (clave)
+- label: str (etiqueta)
+- type: 'entry' | 'combobox' | 'date' | 'datetime' | 'time'
+- fk_query: str (SQL SELECT id, nombre FROM ... para combobox)
+- default: str (opcional)
         columns: lista de (col_id, heading, width) para el Treeview.
+        user_role: rol activo ('admin' | 'operador'). Solo 'admin' puede eliminar.
         """
         super().__init__(parent, padding=10)
         self.table_name = table_name
@@ -57,6 +59,7 @@ class BaseCrudTab(ttk.Frame):
         self.columns = columns
         self.db = db
         self.has_image = has_image
+        self.user_role = (user_role or "operador").strip().lower()
 
         self.selected_id = None
         self.widgets = {}
@@ -66,8 +69,15 @@ class BaseCrudTab(ttk.Frame):
         self._photo_ref = None
 
         self._build_ui()
+        self.apply_role_permissions(self.user_role)
         self.load_fk_options()
         self.load_data()
+
+    def apply_role_permissions(self, role: str):
+        self.user_role = (role or "operador").strip().lower()
+        can_delete = self.user_role == "admin"
+        if hasattr(self, "delete_btn"):
+            self.delete_btn.configure(state="normal" if can_delete else "disabled")
 
     def _build_ui(self):
         # Contenedor superior: Formulario + (opcional) Imagen
@@ -150,9 +160,10 @@ class BaseCrudTab(ttk.Frame):
         ttk.Button(
             action_frame, text="Actualizar", style="Secondary.TButton", command=self.update_record
         ).pack(side="left", padx=6)
-        ttk.Button(
+        self.delete_btn = ttk.Button(
             action_frame, text="Eliminar", style="Danger.TButton", command=self.delete_record
-        ).pack(side="left", padx=6)
+        )
+        self.delete_btn.pack(side="left", padx=6)
         ttk.Button(
             action_frame, text="Limpiar", style="Secondary.TButton", command=self.clear_form
         ).pack(side="left", padx=6)
@@ -416,6 +427,12 @@ class BaseCrudTab(ttk.Frame):
         self.load_data()
 
     def delete_record(self):
+        if self.user_role != "admin":
+            messagebox.showwarning(
+                "Permiso denegado",
+                "Solo los usuarios con rol 'admin' pueden eliminar registros.",
+            )
+            return
         if self.selected_id is None:
             messagebox.showwarning("Atención", "Selecciona un registro para eliminar.")
             return

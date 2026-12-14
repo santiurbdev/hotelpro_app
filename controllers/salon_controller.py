@@ -1,5 +1,5 @@
 from models.salon_model import SalonModel
-from views.salon_view import SalonView
+from views.gui.salon_view import SalonView
 from utils.validators import validate_required, validate_numeric
 
 TREE_KEYS = [

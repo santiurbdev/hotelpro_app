@@ -1,6 +1,6 @@
 from datetime import datetime
 from models.reserva_model import ReservaModel
-from views.reserva_view import ReservaView
+from views.gui.reserva_view import ReservaView
 from utils.validators import validate_required, validate_numeric, validate_datetime_parts
 
 TREE_KEYS = [

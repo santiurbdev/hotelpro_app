@@ -860,3 +860,587 @@ BEGIN
     WHERE id_salon = p_id_salon;
 END;
 
+DELIMITER //
+
+DROP PROCEDURE IF EXISTS sp_crear_usuario //
+CREATE PROCEDURE sp_crear_usuario (
+    IN p_username      VARCHAR(50),
+    IN p_password_hash VARBINARY(64),
+    IN p_salt          VARBINARY(32),
+    IN p_rol           VARCHAR(20),
+    IN p_id_empleado   INT
+)
+BEGIN
+    IF p_username IS NULL OR TRIM(p_username) = '' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'El nombre de usuario no puede estar vacío';
+    END IF;
+
+    IF p_rol NOT IN ('admin', 'operador') THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Rol inválido: debe ser admin u operador';
+    END IF;
+
+    INSERT INTO usuario (
+        username,
+        password_hash,
+        salt,
+        rol,
+        activo,
+        id_empleado
+    )
+    VALUES (
+        TRIM(p_username),
+        p_password_hash,
+        p_salt,
+        p_rol,
+        1,
+        p_id_empleado
+    );
+
+    SELECT LAST_INSERT_ID() AS id_usuario;
+END //
+
+DROP PROCEDURE IF EXISTS sp_obtener_usuario_login //
+CREATE PROCEDURE sp_obtener_usuario_login (
+    IN p_username VARCHAR(50)
+)
+BEGIN
+    SELECT
+        id_usuario,
+        username,
+        password_hash,
+        salt,
+        rol,
+        activo,
+        id_empleado
+    FROM usuario
+    WHERE username = TRIM(p_username)
+    LIMIT 1;
+END //
+
+DROP PROCEDURE IF EXISTS sp_listar_usuarios //
+CREATE PROCEDURE sp_listar_usuarios ()
+BEGIN
+    SELECT
+        u.id_usuario,
+        u.username,
+        u.rol,
+        u.activo,
+        u.id_empleado,
+        u.fecha_creacion
+    FROM usuario u
+    ORDER BY u.id_usuario ASC;
+END //
+
+DROP PROCEDURE IF EXISTS sp_cambiar_estado_usuario //
+CREATE PROCEDURE sp_cambiar_estado_usuario (
+    IN p_id_usuario INT,
+    IN p_activo     TINYINT(1)
+)
+BEGIN
+    UPDATE usuario
+    SET activo = IF(p_activo = 0, 0, 1)
+    WHERE id_usuario = p_id_usuario;
+
+    SELECT ROW_COUNT() AS filas_afectadas;
+END //
+
+DROP PROCEDURE IF EXISTS sp_actualizar_usuario //
+CREATE PROCEDURE sp_actualizar_usuario (
+    IN p_id_usuario    INT,
+    IN p_rol           VARCHAR(20),
+    IN p_id_empleado   INT,
+    IN p_password_hash VARBINARY(64),
+    IN p_salt          VARBINARY(32)
+)
+BEGIN
+    IF p_rol NOT IN ('admin', 'operador') THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Rol inválido: debe ser admin u operador';
+    END IF;
+
+    UPDATE usuario
+    SET
+        rol           = p_rol,
+        id_empleado   = p_id_empleado,
+        password_hash = COALESCE(p_password_hash, password_hash),
+        salt          = COALESCE(p_salt, salt)
+    WHERE id_usuario = p_id_usuario;
+
+    SELECT ROW_COUNT() AS filas_afectadas;
+END //
+
+DELIMITER ;
+
+DELIMITER //
+
+DROP PROCEDURE IF EXISTS sp_GetFacturasPorFecha //
+CREATE PROCEDURE sp_GetFacturasPorFecha(IN p_fecha_inicio DATETIME, IN p_fecha_fin DATETIME)
+BEGIN
+    SELECT
+        id_consumo_maestro,
+        fecha_hora_consumo,
+        id_cliente,
+        id_habitacion,
+        id_empleado,
+        observaciones,
+        subtotal,
+        impuesto,
+        total
+    FROM consumo_maestro
+    WHERE (p_fecha_inicio IS NULL OR fecha_hora_consumo >= p_fecha_inicio)
+      AND (p_fecha_fin IS NULL OR fecha_hora_consumo <= p_fecha_fin)
+    ORDER BY fecha_hora_consumo DESC;
+END //
+
+DROP PROCEDURE IF EXISTS sp_GetDetalleFactura //
+CREATE PROCEDURE sp_GetDetalleFactura(IN p_id_maestro INT)
+BEGIN
+    SELECT
+        d.id_consumo_detalle,
+        d.cantidad,
+        d.precio_aplicado,
+        d.subtotal,
+        s.nombre_servicio
+    FROM consumo_detalle d
+    INNER JOIN servicio_adicional s ON d.id_servicio_adicional = s.id_servicio_adicional
+    WHERE d.id_consumo_maestro = p_id_maestro;
+END //
+
+DELIMITER ;
+
+
+DELIMITER //
+
+DROP PROCEDURE IF EXISTS sp_GetAllServiciosAdicionales //
+CREATE PROCEDURE sp_GetAllServiciosAdicionales()
+BEGIN
+    SELECT id_servicio_adicional,
+           nombre_servicio,
+           descripcion,
+           horario_disponibilidad,
+           precio,
+           duracion_tipica,
+           capacidad_maxima
+    FROM servicio_adicional
+    ORDER BY id_servicio_adicional ASC;
+END //
+
+DROP PROCEDURE IF EXISTS sp_GetServicioAdicionalById //
+CREATE PROCEDURE sp_GetServicioAdicionalById(IN p_id_servicio INT)
+BEGIN
+    SELECT id_servicio_adicional,
+           nombre_servicio,
+           descripcion,
+           horario_disponibilidad,
+           precio,
+           duracion_tipica,
+           capacidad_maxima
+    FROM servicio_adicional
+    WHERE id_servicio_adicional = p_id_servicio;
+END //
+
+DROP PROCEDURE IF EXISTS sp_InsertServicioAdicional //
+CREATE PROCEDURE sp_InsertServicioAdicional(
+    IN p_nombre_servicio VARCHAR(100),
+    IN p_descripcion TEXT,
+    IN p_horario_disponibilidad VARCHAR(100),
+    IN p_precio DECIMAL(10,2),
+    IN p_duracion_tipica VARCHAR(30),
+    IN p_capacidad_maxima INT
+)
+BEGIN
+    INSERT INTO servicio_adicional (
+        nombre_servicio, descripcion, horario_disponibilidad,
+        precio, duracion_tipica, capacidad_maxima
+    )
+    VALUES (
+               p_nombre_servicio, p_descripcion, p_horario_disponibilidad,
+               p_precio, p_duracion_tipica, p_capacidad_maxima
+           );
+END //
+
+DROP PROCEDURE IF EXISTS sp_UpdateServicioAdicional //
+CREATE PROCEDURE sp_UpdateServicioAdicional(
+    IN p_id_servicio INT,
+    IN p_nombre_servicio VARCHAR(100),
+    IN p_descripcion TEXT,
+    IN p_horario_disponibilidad VARCHAR(100),
+    IN p_precio DECIMAL(10,2),
+    IN p_duracion_tipica VARCHAR(30),
+    IN p_capacidad_maxima INT
+)
+BEGIN
+    UPDATE servicio_adicional
+    SET nombre_servicio = p_nombre_servicio,
+        descripcion = p_descripcion,
+        horario_disponibilidad = p_horario_disponibilidad,
+        precio = p_precio,
+        duracion_tipica = p_duracion_tipica,
+        capacidad_maxima = p_capacidad_maxima
+    WHERE id_servicio_adicional = p_id_servicio;
+END //
+
+DROP PROCEDURE IF EXISTS sp_DeleteServicioAdicional //
+CREATE PROCEDURE sp_DeleteServicioAdicional(IN p_id_servicio INT)
+BEGIN
+    DELETE FROM servicio_adicional
+    WHERE id_servicio_adicional = p_id_servicio;
+END //
+
+DELIMITER ;
+
+DROP PROCEDURE IF EXISTS sp_GetAuditoria;
+DELIMITER //
+CREATE PROCEDURE sp_GetAuditoria()
+BEGIN
+    SELECT a.id_auditoria, a.tabla, a.accion, a.id_registro,
+           u.username AS usuario, a.fecha, a.datos_antes, a.datos_despues
+    FROM auditoria a
+    LEFT JOIN usuario u ON a.id_usuario = u.id_usuario
+    ORDER BY a.fecha DESC
+    LIMIT 100;
+END //
+DELIMITER ;
+
+DELIMITER //
+
+-- ==========================================
+-- TRIGGERS DE AUDITORÍA
+-- ==========================================
+
+DELIMITER //
+
+-- ── 1. HOTEL ─────────────────────────────────
+DROP TRIGGER IF EXISTS tr_audit_hotel_insert //
+CREATE TRIGGER tr_audit_hotel_insert
+AFTER INSERT ON hotel
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_despues)
+    VALUES ('hotel', 'INSERT', NEW.id_hotel, @id_usuario_actual,
+            CONCAT('nombre=', NEW.nombre, ', direccion=', NEW.direccion, ', telefono=', NEW.telefono, ', correo=', NEW.correo_electronico, ', estrellas=', NEW.categoria_estrellas));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_hotel_update //
+CREATE TRIGGER tr_audit_hotel_update
+AFTER UPDATE ON hotel
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes, datos_despues)
+    VALUES ('hotel', 'UPDATE', NEW.id_hotel, @id_usuario_actual,
+            CONCAT('nombre=', OLD.nombre, ', direccion=', OLD.direccion, ', telefono=', OLD.telefono, ', correo=', OLD.correo_electronico, ', estrellas=', OLD.categoria_estrellas),
+            CONCAT('nombre=', NEW.nombre, ', direccion=', NEW.direccion, ', telefono=', NEW.telefono, ', correo=', NEW.correo_electronico, ', estrellas=', NEW.categoria_estrellas));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_hotel_delete //
+CREATE TRIGGER tr_audit_hotel_delete
+AFTER DELETE ON hotel
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes)
+    VALUES ('hotel', 'DELETE', OLD.id_hotel, @id_usuario_actual,
+            CONCAT('nombre=', OLD.nombre, ', direccion=', OLD.direccion, ', telefono=', OLD.telefono, ', correo=', OLD.correo_electronico, ', estrellas=', OLD.categoria_estrellas));
+END //
+
+-- ── 2. CLIENTE ───────────────────────────────
+DROP TRIGGER IF EXISTS tr_audit_cliente_insert //
+CREATE TRIGGER tr_audit_cliente_insert
+AFTER INSERT ON cliente
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_despues)
+    VALUES ('cliente', 'INSERT', NEW.id_cliente, @id_usuario_actual,
+            CONCAT('nombre=', NEW.nombre, ' ', NEW.apellido, ', telefono=', NEW.telefono, ', correo=', NEW.correo_electronico, ', direccion=', NEW.direccion));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_cliente_update //
+CREATE TRIGGER tr_audit_cliente_update
+AFTER UPDATE ON cliente
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes, datos_despues)
+    VALUES ('cliente', 'UPDATE', NEW.id_cliente, @id_usuario_actual,
+            CONCAT('nombre=', OLD.nombre, ' ', OLD.apellido, ', telefono=', OLD.telefono, ', correo=', OLD.correo_electronico, ', direccion=', OLD.direccion),
+            CONCAT('nombre=', NEW.nombre, ' ', NEW.apellido, ', telefono=', NEW.telefono, ', correo=', NEW.correo_electronico, ', direccion=', NEW.direccion));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_cliente_delete //
+CREATE TRIGGER tr_audit_cliente_delete
+AFTER DELETE ON cliente
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes)
+    VALUES ('cliente', 'DELETE', OLD.id_cliente, @id_usuario_actual,
+            CONCAT('nombre=', OLD.nombre, ' ', OLD.apellido, ', telefono=', OLD.telefono, ', correo=', OLD.correo_electronico, ', direccion=', OLD.direccion));
+END //
+
+-- ── 3. EMPLEADO ──────────────────────────────
+DROP TRIGGER IF EXISTS tr_audit_empleado_insert //
+CREATE TRIGGER tr_audit_empleado_insert
+AFTER INSERT ON empleado
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_despues)
+    VALUES ('empleado', 'INSERT', NEW.id_empleado, @id_usuario_actual,
+            CONCAT('nombre=', NEW.nombre, ' ', NEW.apellido, ', cargo=', NEW.cargo, ', telefono=', NEW.telefono, ', correo=', NEW.correo_electronico));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_empleado_update //
+CREATE TRIGGER tr_audit_empleado_update
+AFTER UPDATE ON empleado
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes, datos_despues)
+    VALUES ('empleado', 'UPDATE', NEW.id_empleado, @id_usuario_actual,
+            CONCAT('nombre=', OLD.nombre, ' ', OLD.apellido, ', cargo=', OLD.cargo, ', telefono=', OLD.telefono, ', correo=', OLD.correo_electronico),
+            CONCAT('nombre=', NEW.nombre, ' ', NEW.apellido, ', cargo=', NEW.cargo, ', telefono=', NEW.telefono, ', correo=', NEW.correo_electronico));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_empleado_delete //
+CREATE TRIGGER tr_audit_empleado_delete
+AFTER DELETE ON empleado
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes)
+    VALUES ('empleado', 'DELETE', OLD.id_empleado, @id_usuario_actual,
+            CONCAT('nombre=', OLD.nombre, ' ', OLD.apellido, ', cargo=', OLD.cargo, ', telefono=', OLD.telefono, ', correo=', OLD.correo_electronico));
+END //
+
+-- ── 4. HABITACION ────────────────────────────
+DROP TRIGGER IF EXISTS tr_audit_habitacion_insert //
+CREATE TRIGGER tr_audit_habitacion_insert
+AFTER INSERT ON habitacion
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_despues)
+    VALUES ('habitacion', 'INSERT', NEW.id_habitacion, @id_usuario_actual,
+            CONCAT('numero=', NEW.numero_habitacion, ', estado=', NEW.estado_actual, ', tarifa=', NEW.tarifa_base));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_habitacion_update //
+CREATE TRIGGER tr_audit_habitacion_update
+AFTER UPDATE ON habitacion
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes, datos_despues)
+    VALUES ('habitacion', 'UPDATE', NEW.id_habitacion, @id_usuario_actual,
+            CONCAT('numero=', OLD.numero_habitacion, ', estado=', OLD.estado_actual, ', tarifa=', OLD.tarifa_base),
+            CONCAT('numero=', NEW.numero_habitacion, ', estado=', NEW.estado_actual, ', tarifa=', NEW.tarifa_base));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_habitacion_delete //
+CREATE TRIGGER tr_audit_habitacion_delete
+AFTER DELETE ON habitacion
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes)
+    VALUES ('habitacion', 'DELETE', OLD.id_habitacion, @id_usuario_actual,
+            CONCAT('numero=', OLD.numero_habitacion, ', estado=', OLD.estado_actual, ', tarifa=', OLD.tarifa_base));
+END //
+
+-- ── 5. RESERVA ───────────────────────────────
+DROP TRIGGER IF EXISTS tr_audit_reserva_insert //
+CREATE TRIGGER tr_audit_reserva_insert
+AFTER INSERT ON reserva
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_despues)
+    VALUES ('reserva', 'INSERT', NEW.id_reserva, @id_usuario_actual,
+            CONCAT('estado=', NEW.estado_reserva, ', llegada=', NEW.fecha_llegada, ', salida=', NEW.fecha_salida, ', noches=', NEW.numero_noches));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_reserva_update //
+CREATE TRIGGER tr_audit_reserva_update
+AFTER UPDATE ON reserva
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes, datos_despues)
+    VALUES ('reserva', 'UPDATE', NEW.id_reserva, @id_usuario_actual,
+            CONCAT('estado=', OLD.estado_reserva, ', llegada=', OLD.fecha_llegada, ', salida=', OLD.fecha_salida, ', noches=', OLD.numero_noches),
+            CONCAT('estado=', NEW.estado_reserva, ', llegada=', NEW.fecha_llegada, ', salida=', NEW.fecha_salida, ', noches=', NEW.numero_noches));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_reserva_delete //
+CREATE TRIGGER tr_audit_reserva_delete
+AFTER DELETE ON reserva
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes)
+    VALUES ('reserva', 'DELETE', OLD.id_reserva, @id_usuario_actual,
+            CONCAT('estado=', OLD.estado_reserva, ', llegada=', OLD.fecha_llegada, ', salida=', OLD.fecha_salida, ', noches=', OLD.numero_noches));
+END //
+
+-- ── 6. CHECKIN_CHECKOUT ──────────────────────
+DROP TRIGGER IF EXISTS tr_audit_checkin_insert //
+CREATE TRIGGER tr_audit_checkin_insert
+AFTER INSERT ON checkin_checkout
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_despues)
+    VALUES ('checkin_checkout', 'INSERT', NEW.id_checkin_checkout, @id_usuario_actual,
+            CONCAT('llegada=', NEW.fecha_hora_llegada_real, ', salida=', NEW.fecha_hora_salida_real, ', forma_pago=', NEW.forma_pago));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_checkin_update //
+CREATE TRIGGER tr_audit_checkin_update
+AFTER UPDATE ON checkin_checkout
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes, datos_despues)
+    VALUES ('checkin_checkout', 'UPDATE', NEW.id_checkin_checkout, @id_usuario_actual,
+            CONCAT('llegada=', OLD.fecha_hora_llegada_real, ', salida=', OLD.fecha_hora_salida_real, ', forma_pago=', OLD.forma_pago),
+            CONCAT('llegada=', NEW.fecha_hora_llegada_real, ', salida=', NEW.fecha_hora_salida_real, ', forma_pago=', NEW.forma_pago));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_checkin_delete //
+CREATE TRIGGER tr_audit_checkin_delete
+AFTER DELETE ON checkin_checkout
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes)
+    VALUES ('checkin_checkout', 'DELETE', OLD.id_checkin_checkout, @id_usuario_actual,
+            CONCAT('llegada=', OLD.fecha_hora_llegada_real, ', salida=', OLD.fecha_hora_salida_real, ', forma_pago=', OLD.forma_pago));
+END //
+
+-- ── 7. EVENTO ────────────────────────────────
+DROP TRIGGER IF EXISTS tr_audit_evento_insert //
+CREATE TRIGGER tr_audit_evento_insert
+AFTER INSERT ON evento
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_despues)
+    VALUES ('evento', 'INSERT', NEW.id_evento, @id_usuario_actual,
+            CONCAT('tipo=', NEW.tipo_evento, ', inicio=', NEW.fecha_hora_inicio, ', estado=', NEW.estado_evento, ', precio=', NEW.precio_total));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_evento_update //
+CREATE TRIGGER tr_audit_evento_update
+AFTER UPDATE ON evento
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes, datos_despues)
+    VALUES ('evento', 'UPDATE', NEW.id_evento, @id_usuario_actual,
+            CONCAT('tipo=', OLD.tipo_evento, ', inicio=', OLD.fecha_hora_inicio, ', estado=', OLD.estado_evento, ', precio=', OLD.precio_total),
+            CONCAT('tipo=', NEW.tipo_evento, ', inicio=', NEW.fecha_hora_inicio, ', estado=', NEW.estado_evento, ', precio=', NEW.precio_total));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_evento_delete //
+CREATE TRIGGER tr_audit_evento_delete
+AFTER DELETE ON evento
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes)
+    VALUES ('evento', 'DELETE', OLD.id_evento, @id_usuario_actual,
+            CONCAT('tipo=', OLD.tipo_evento, ', inicio=', OLD.fecha_hora_inicio, ', estado=', OLD.estado_evento, ', precio=', OLD.precio_total));
+END //
+
+-- ── 8. SALON ─────────────────────────────────
+DROP TRIGGER IF EXISTS tr_audit_salon_insert //
+CREATE TRIGGER tr_audit_salon_insert
+AFTER INSERT ON salon
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_despues)
+    VALUES ('salon', 'INSERT', NEW.id_salon, @id_usuario_actual,
+            CONCAT('nombre=', NEW.nombre_salon, ', capacidad=', NEW.capacidad_maxima, ', tamano=', NEW.tamano_m2));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_salon_update //
+CREATE TRIGGER tr_audit_salon_update
+AFTER UPDATE ON salon
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes, datos_despues)
+    VALUES ('salon', 'UPDATE', NEW.id_salon, @id_usuario_actual,
+            CONCAT('nombre=', OLD.nombre_salon, ', capacidad=', OLD.capacidad_maxima, ', tamano=', OLD.tamano_m2),
+            CONCAT('nombre=', NEW.nombre_salon, ', capacidad=', NEW.capacidad_maxima, ', tamano=', NEW.tamano_m2));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_salon_delete //
+CREATE TRIGGER tr_audit_salon_delete
+AFTER DELETE ON salon
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes)
+    VALUES ('salon', 'DELETE', OLD.id_salon, @id_usuario_actual,
+            CONCAT('nombre=', OLD.nombre_salon, ', capacidad=', OLD.capacidad_maxima, ', tamano=', OLD.tamano_m2));
+END //
+
+-- ── 9. SERVICIO_ADICIONAL ────────────────────
+DROP TRIGGER IF EXISTS tr_audit_servicio_adicional_insert //
+CREATE TRIGGER tr_audit_servicio_adicional_insert
+AFTER INSERT ON servicio_adicional
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_despues)
+    VALUES ('servicio_adicional', 'INSERT', NEW.id_servicio_adicional, @id_usuario_actual,
+            CONCAT('nombre=', NEW.nombre_servicio, ', precio=', NEW.precio, ', capacidad=', NEW.capacidad_maxima, ', horario=', NEW.horario_disponibilidad));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_servicio_adicional_update //
+CREATE TRIGGER tr_audit_servicio_adicional_update
+AFTER UPDATE ON servicio_adicional
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes, datos_despues)
+    VALUES ('servicio_adicional', 'UPDATE', NEW.id_servicio_adicional, @id_usuario_actual,
+            CONCAT('nombre=', OLD.nombre_servicio, ', precio=', OLD.precio, ', capacidad=', OLD.capacidad_maxima, ', horario=', OLD.horario_disponibilidad),
+            CONCAT('nombre=', NEW.nombre_servicio, ', precio=', NEW.precio, ', capacidad=', NEW.capacidad_maxima, ', horario=', NEW.horario_disponibilidad));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_servicio_adicional_delete //
+CREATE TRIGGER tr_audit_servicio_adicional_delete
+AFTER DELETE ON servicio_adicional
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes)
+    VALUES ('servicio_adicional', 'DELETE', OLD.id_servicio_adicional, @id_usuario_actual,
+            CONCAT('nombre=', OLD.nombre_servicio, ', precio=', OLD.precio, ', capacidad=', OLD.capacidad_maxima, ', horario=', OLD.horario_disponibilidad));
+END //
+
+-- ── 10. CONSUMO_MAESTRO ──────────────────────
+DROP TRIGGER IF EXISTS tr_audit_consumo_maestro_insert //
+CREATE TRIGGER tr_audit_consumo_maestro_insert
+AFTER INSERT ON consumo_maestro
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_despues)
+    VALUES ('consumo_maestro', 'INSERT', NEW.id_consumo_maestro, @id_usuario_actual,
+            CONCAT('subtotal=', NEW.subtotal, ', impuesto=', NEW.impuesto, ', total=', NEW.total, ', observaciones=', NEW.observaciones));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_consumo_maestro_update //
+CREATE TRIGGER tr_audit_consumo_maestro_update
+AFTER UPDATE ON consumo_maestro
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes, datos_despues)
+    VALUES ('consumo_maestro', 'UPDATE', NEW.id_consumo_maestro, @id_usuario_actual,
+            CONCAT('subtotal=', OLD.subtotal, ', impuesto=', OLD.impuesto, ', total=', OLD.total, ', observaciones=', OLD.observaciones),
+            CONCAT('subtotal=', NEW.subtotal, ', impuesto=', NEW.impuesto, ', total=', NEW.total, ', observaciones=', NEW.observaciones));
+END //
+
+DROP TRIGGER IF EXISTS tr_audit_consumo_maestro_delete //
+CREATE TRIGGER tr_audit_consumo_maestro_delete
+AFTER DELETE ON consumo_maestro
+FOR EACH ROW
+BEGIN
+    INSERT INTO auditoria (tabla, accion, id_registro, id_usuario, datos_antes)
+    VALUES ('consumo_maestro', 'DELETE', OLD.id_consumo_maestro, @id_usuario_actual,
+            CONCAT('subtotal=', OLD.subtotal, ', impuesto=', OLD.impuesto, ', total=', OLD.total, ', observaciones=', OLD.observaciones));
+END //
+
+DELIMITER ;
+
+DROP PROCEDURE IF EXISTS sp_ConsumosPorMes;
+DELIMITER //
+CREATE PROCEDURE sp_ConsumosPorMes()
+BEGIN
+    SELECT MONTH(fecha_hora_consumo) AS mes, SUM(total) AS total
+    FROM consumo_maestro
+    GROUP BY MONTH(fecha_hora_consumo)
+    ORDER BY mes;
+END //
+DELIMITER ;

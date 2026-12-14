@@ -1,5 +1,5 @@
 from models.evento_model import EventoModel
-from views.evento_view import EventoView
+from views.gui.evento_view import EventoView
 from utils.validators import validate_required, validate_numeric, validate_datetime_parts
 
 TREE_KEYS = [

@@ -1,5 +1,5 @@
 from models.checkin_checkout_model import CheckinCheckoutModel
-from views.checkin_checkout_view import CheckinCheckoutView
+from views.gui.checkin_checkout_view import CheckinCheckoutView
 from utils.validators import validate_required, validate_numeric, validate_datetime_parts
 
 TREE_KEYS = [

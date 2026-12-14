@@ -1,6 +1,6 @@
 from datetime import datetime
 from models.empleado_model import EmpleadoModel
-from views.empleado_view import EmpleadoView
+from views.gui.empleado_view import EmpleadoView
 from utils.validators import validate_required, validate_numeric
 
 TREE_KEYS = [

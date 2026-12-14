@@ -215,67 +215,6 @@ create table evento_equipamiento
 create index id_equipo
     on evento_equipamiento (id_equipo);
 
-create table evt_llegadas_del_dia
-(
-    id_llegada       int auto_increment
-        primary key,
-    id_reserva       int          null,
-    cliente          varchar(200) null,
-    dni              varchar(20)  null,
-    telefono         varchar(20)  null,
-    fecha_llegada    date         null,
-    numero_noches    int          null,
-    estado_reserva   varchar(30)  null,
-    fecha_generacion datetime     null
-);
-
-create table evt_notificaciones_reserva
-(
-    id_notificacion  int auto_increment
-        primary key,
-    id_reserva       int          null,
-    mensaje          varchar(255) null,
-    fecha_generacion datetime     null
-);
-
-create table evt_reporte_ocupacion
-(
-    id_reporte                 int auto_increment
-        primary key,
-    total_habitaciones         int           null,
-    habitaciones_ocupadas      int           null,
-    habitaciones_disponibles   int           null,
-    habitaciones_mantenimiento int           null,
-    porcentaje_ocupacion       decimal(5, 2) null,
-    reservas_futuras           int           null,
-    fecha_generacion           datetime      null
-);
-
-create table evt_reservas_liberadas
-(
-    id_liberacion     int auto_increment
-        primary key,
-    id_reserva        int            null,
-    cliente           varchar(200)   null,
-    fecha_llegada     date           null,
-    deposito_recibido decimal(10, 2) null,
-    estado_reserva    varchar(30)    null,
-    motivo            varchar(100)   null,
-    fecha_generacion  datetime       null
-);
-
-create table evt_tarifas_actualizadas
-(
-    id_registro         int auto_increment
-        primary key,
-    id_tarifa           int            null,
-    nombre_temporada    varchar(30)    null,
-    tarifa_base         decimal(10, 2) null,
-    factor_temporada    decimal(4, 2)  null,
-    tarifa_calculada    decimal(10, 2) null,
-    fecha_actualizacion datetime       null
-);
-
 create table habitacion
 (
     id_habitacion              int auto_increment
@@ -540,3 +479,58 @@ create table tipo_habitacion_amenidad
 create index id_amenidad
     on tipo_habitacion_amenidad (id_amenidad);
 
+CREATE TABLE IF NOT EXISTS usuario (
+    id_usuario       INT AUTO_INCREMENT PRIMARY KEY,
+    username         VARCHAR(50)  NOT NULL UNIQUE,
+    password_hash    VARBINARY(64) NOT NULL,
+    salt             VARBINARY(32) NOT NULL,
+    rol              VARCHAR(20)  NOT NULL,
+    activo           TINYINT(1)   NOT NULL DEFAULT 1,
+    id_empleado      INT          NULL,
+    fecha_creacion   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_usuario_rol CHECK (rol IN ('admin', 'operador')),
+    CONSTRAINT fk_usuario_empleado FOREIGN KEY (id_empleado)
+        REFERENCES empleado (id_empleado)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS consumo_maestro (
+    id_consumo_maestro INT AUTO_INCREMENT PRIMARY KEY,
+    fecha_hora_consumo DATETIME NOT NULL,
+    id_cliente INT NOT NULL,
+    id_habitacion INT NOT NULL,
+    id_empleado INT NOT NULL,
+    observaciones VARCHAR(255) NULL,
+    subtotal DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    impuesto DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    total DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+
+    FOREIGN KEY (id_cliente) REFERENCES cliente(id_cliente),
+    FOREIGN KEY (id_habitacion) REFERENCES habitacion(id_habitacion),
+    FOREIGN KEY (id_empleado) REFERENCES empleado(id_empleado)
+);
+
+CREATE TABLE IF NOT EXISTS consumo_detalle (
+    id_consumo_detalle INT AUTO_INCREMENT PRIMARY KEY,
+    id_consumo_maestro INT NOT NULL,
+    id_servicio_adicional INT NOT NULL,
+    cantidad INT NOT NULL,
+    precio_aplicado DECIMAL(10,2) NOT NULL,
+    subtotal DECIMAL(10,2) NOT NULL,
+
+    FOREIGN KEY (id_consumo_maestro) REFERENCES consumo_maestro(id_consumo_maestro) ON DELETE CASCADE,
+    FOREIGN KEY (id_servicio_adicional) REFERENCES servicio_adicional(id_servicio_adicional)
+);
+
+CREATE TABLE IF NOT EXISTS auditoria (
+    id_auditoria INT AUTO_INCREMENT PRIMARY KEY,
+    tabla VARCHAR(50) NOT NULL,
+    accion VARCHAR(20) NOT NULL,
+    id_registro INT,
+    id_usuario INT,
+    fecha DATETIME DEFAULT CURRENT_TIMESTAMP,
+    datos_antes TEXT,
+    datos_despues TEXT,
+    FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario) ON DELETE SET NULL
+);

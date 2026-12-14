@@ -32,6 +32,23 @@ class DatabaseConnector:
             self.connection.close()
             self.connection = None
 
+    def set_current_user(self, user_id: int):
+        """Establece el id_usuario actual en la sesión de MySQL para los triggers de auditoría."""
+        cursor = None
+        try:
+            ok, err = self.connect()
+            if not ok:
+                return False, err
+            cursor = self.connection.cursor()
+            cursor.execute("SET @id_usuario_actual = %s", (user_id,))
+            self.connection.commit()
+            return True, None
+        except Exception as e:
+            return False, str(e)
+        finally:
+            if cursor:
+                cursor.close()
+
     def call_procedure(self, proc_name: str, params: tuple = ()):
         cursor = None
         try:
@@ -55,6 +72,36 @@ class DatabaseConnector:
                 if self.connection is not None and self.connection.in_transaction:
                     self.connection.rollback()
             except Error:
+                pass
+            mensaje = getattr(err, "msg", None) or str(err)
+            return False, mensaje
+        finally:
+            if cursor is not None:
+                cursor.close()
+
+    def execute_in_transaction(self, callback):
+        cursor = None
+        try:
+            ok, err = self.connect()
+            if not ok:
+                return False, err
+
+            # Si había una transacción pendiente, iniciamos una limpia
+            if self.connection.in_transaction:
+                self.connection.rollback()
+
+            self.connection.start_transaction()
+            cursor = self.connection.cursor()
+
+            resultado = callback(cursor)
+
+            self.connection.commit()
+            return True, resultado
+        except Exception as err:
+            try:
+                if self.connection is not None and self.connection.in_transaction:
+                    self.connection.rollback()
+            except Exception:
                 pass
             mensaje = getattr(err, "msg", None) or str(err)
             return False, mensaje
