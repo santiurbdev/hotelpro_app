@@ -131,7 +131,7 @@ def generar_excel_consumos(nombre_archivo: str, db, fecha_inicio=None, fecha_fin
         for cell in row:
             cell.number_format = '"$"#,##0.00'
 
-    ws.append(["", "", "", "", "", "TOTAL GENERAL:", "", "", total_general])
+    ws.append(["", "", "", "", "", "", "", "TOTAL GENERAL:", total_general])
     for cell in ws[ws.max_row]:
         cell.font = Font(bold=True)
     ws.cell(row=ws.max_row, column=9).number_format = '"$"#,##0.00'
