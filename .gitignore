@@ -23,3 +23,7 @@ Thumbs.db
 *.xlsx
 *.csv
 *.log
+
+# ── Excepciones: permitir ejemplos en docs/examples ──
+!docs/examples/*.pdf
+!docs/examples/*.xlsx
